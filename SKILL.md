@@ -1,47 +1,95 @@
 ---
 name: img2threejs
-description: Turn an object or character reference image into a quality-gated, animation-ready procedural Three.js model built in code. Use for image-to-3D reconstruction, detail-accurate object rebuilds, stylized/likeness-maximized human characters, sculpt specs, and staged code generation.
+description: Turn reference images into textured GLBs with a generator, Blender cleanup and host-model likeness review. Jev is optional. Also reconstruct in code as procedural, animation-ready Three.js models.
 license: Apache-2.0
-version: 2.0.0
+version: 2.0.1
 ---
 
-# img2threejs — Image to procedural Three.js
+# img2threejs — Image to textured 3D model
 
-Rebuild the object visible in a reference image as a **code-only** procedural Three.js model,
-gated by a staged sculpting pipeline and an AI-vision self-correction loop. This is
-reconstruction-by-code, **not** photogrammetry, mesh extraction, or downloaded art packs. That
-promise governs how the model is *built* — it says nothing about which file formats it can
-subsequently be *exported* to; an explicitly-selected emission target (`--target <kind>`) is a
-terminal, whole-artifact transform of the already-built model, verified to its own stated limit,
-never a second way to build one.
+img2threejs turns a reference image into a **textured, realistic 3D model (GLB)**: an image-to-3D
+generator makes the mesh and PBR textures, Blender (bpy) inspects, normalizes and renders it, and
+the host model reviews likeness against the reference. The model is generated, not code-built.
+**Procedural** reconstruction uses a sculpt spec and Three.js: choose `--profile procedural-<domain>`
+or start without a configured generator. An emission target (`--target <kind>`) only transforms an
+already-built model.
 
-Agent-agnostic: works under Claude Code, Codex, or OpenCode. Wherever this doc says "agent
-vision" or "agent browser tool", use whatever the host provides — native image reading, a
-browser MCP (playwright/chrome-devtools), the project preview, or a user-supplied screenshot.
+Requirements (the textured path fails closed without them, it never fakes a model):
+- a Tripo MCP tool in the host (`mcp__tripo_make`) with an account and credits — paid, per generation;
+- a bpy runtime from `img2 provision`, named by `IMG2_CHARACTER_BPY_PYTHON` or `IMG2_BLENDER_PYTHON`;
+- user attestation for the named host model before image review (`forge/route.py attest-host-model`);
+  host answers are `model:<id>`, never Jev. Explicit Jev needs separate disclosure and paid consent.
 
-This file is the always-loaded router: it holds the order of operations and every hard rule as one
-line. The full contract behind each rule lives in the `grimoire/` or `docs/` file that rule names —
-read the named file at the moment you reach that stage, not before.
+Use the host's image reader, browser MCP, project preview or supplied screenshot for visual checks.
+
+Follow this router in order. Read each named `grimoire/` or `docs/` contract at its stage.
 
 ## Canonical shared checkout
 
-Keep one checkout of this repository and let every host enter it through a symlink, so Claude and
-Codex execute the same code instead of drifting apart:
-
-```text
-~/.claude/skills/img2threejs -> <your checkout>
-~/.codex/skills/img2threejs  -> <your checkout>
-```
+Use one checkout, symlinked into Hermes, Claude Code, Codex and OpenCode.
+`npx --yes img2threejs@latest install` links detected hosts and refuses unmanaged links (exit 2).
+For Hermes profile links, manual setup and troubleshooting, see [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ## When To Use
 
-The user attaches/points to an object image and wants a procedural Three.js model, a
-reconstruction/animation/destruction plan, a sculpt spec, or code. Also for material studies,
-action-ready props, game objects, botanical/mechanical parts, and stylized reconstructions.
+The user attaches/points to an object image and wants a 3D model of it (textured GLB by default).
+Under an explicit `procedural-*` profile: a procedural Three.js model, a reconstruction/animation/
+destruction plan, a sculpt spec, or code; material studies, action-ready props, game objects,
+botanical/mechanical parts, and stylized reconstructions.
+
+## Route decisions (mandatory for every routed workflow)
+
+Read [`grimoire/intake/routing.md`](grimoire/intake/routing.md) before routing or reporting results.
+This release decides routes and creates pending children with approved harness pins. Integrated
+build strategy, review, repair and completion are unavailable for everyone, including Jev:
+`decision.py`, `terminal.py`, `cs2_evidence.py` and `route.py --complete-child` return `routing-only`
+(exit 3). Use `forge/next.py --state <child-state>` for read-only status; do not request login.
+Executable outage fallback is disabled; reject both fallback flags and do not use the OMP adapter.
+Do not report a decided route or pending child as a deliverable. Never downgrade 3D to 2D.
+
+## Profile preflight (once per run, before `forge/next.py`)
+
+Default installation selects character, cs2, interior and pixi2d; Jev is explicitly opt-in.
+An explicit install-time subset is recorded in `$IMG2_HOME/runtime/selectors.json`.
+Before routing, from the skill checkout run:
+
+```bash
+python3 forge/preflight.py
+```
+
+Preflight checks selected domains (all four without selectors), never Jev in default mode, including
+older all-five selections. Explicit Jev requires `python3 forge/preflight.py --decider jev`:
+registration, pins, decision edges and auth remain mandatory.
+Default `--decider model` needs no Jev/TTY: inspect `questionsRef` and bound images; supply real,
+accumulated `--model-answers`, never canned answers. `authorizationId` is routing-only;
+`host-agent` is logical, or identify the answering model with `--model-id`.
+Explicit Jev needs separate user image-disclosure and paid-call consent. Never type `/dev/tty`
+consent for the user. Host usage `0/0` means unavailable or unverified; positive counts
+are self-reported. Ledger totals are not measured charges or an enforced host-spend cap. Refuse a
+hard-cap requirement with `--require-enforceable-spend-cap`; the 64,000 v1 decision limit is unchanged
+(227,239 reported tokens still overrun it).
+See [installation](docs/INSTALL.md#3-required-plugins-and-runtime-preflight);
+`img2threejs repair` belongs to the bundled installer.
+Never silently substitute generic for a missing domain. `forge/route.py` exposes per-object
+`pluginRejections` (also retained in the decision/journal); inspect them even on a decided route.
+Follow each installed plugin's `SKILL.md` and step-named contracts.
+For isolated routing checks, see [`docs/E2E.md`](docs/E2E.md): role/observations are explicit;
+interior probes trusted `IMG2_BLENDER_PYTHON` for `interior-bpy>=4.3`, not a separate Blender CLI.
+
+## Textured build (default for 3D)
+
+`forge/state.py init --reference <img>` selects `textured` when a generator is configured,
+otherwise procedural; `--domain D` keeps that choice and selects the corresponding domain.
+Run `forge/next.py --state .img2threejs/state.json` before each row: `reference-admission`,
+`generate` (agent calls generator, then `forge/textured/generate.py record`), `inspect`, `normalize`,
+`render`, `likeness`, `decide`, `deliver`. At the cap (default 4), choose the best passing candidate
+or stop. Delivery: GLB, renders, sheet and report under `.img2threejs/textured/final/`.
+`--profile textured --domain animated-character` adds the installed plugin's rig rows; `character`
+adds none. See [the textured checklist](docs/TEXTURED.md).
 
 ## Core Promise
 
-Sculpt from a photo, in order — never one-shot a mesh:
+Procedural opt-in: sculpt from a photo, in order — never one-shot a mesh:
 1. **Run `python3 forge/next.py --state .img2threejs/state.json [<spec>]` first**, at every start,
    resume, and before every correction iteration. It reports the ordered checklist, exact next
    command, evidence status, and bounded correction-loop status; it never replaces the spec/pass
@@ -62,7 +110,7 @@ Conversation context is disposable; `.img2threejs/state.json` is the local check
 Initialize once per reconstruction, then gate every step through it:
 
 ```bash
-python3 forge/state.py init --state .img2threejs/state.json --reference <img> --profile <generic|character|installed-domain> --spec object-sculpt-spec.json
+python3 forge/state.py init --state .img2threejs/state.json --reference <img> --profile <procedural-generic|procedural-character|procedural-installed-domain> --spec object-sculpt-spec.json
 python3 forge/next.py --state .img2threejs/state.json [object-sculpt-spec.json]
 python3 forge/state.py mark <step-id> --state .img2threejs/state.json --evidence <path>
 ```
@@ -74,7 +122,7 @@ python3 forge/state.py mark <step-id> --state .img2threejs/state.json --evidence
   silent omission is forbidden. Loop counts derive from `reviewHistory` actions
   (`refine-spec`/`refine-code`), not agent memory. Defaults: 3 corrections per pass, 6 total.
 - A domain profile's steps, gates and reference material come from the **registry**: in-repo
-  modules (`character`) and installed plugins (`cs2`, `animated-character` from plugin-character) register identically, and
+  modules (`character`) and installed plugins (e.g. `cs2`) register identically, and
   `forge/state.py init` names what is available. A profile adds mandatory gates without changing
   the core order -- a domain plugin typically requires an authoritative classification, an intake
   manifest, and a machine-readable domain review before AI review; `character` requires the
@@ -219,8 +267,10 @@ Full flags: `grimoire/scripts.md`. Never let a script *score* visuals — that i
    gates pass by construction (a hole through a skull, a hat at hip height and a floating charm all
    survived eight front-only review rounds):
    `forge/stage4_review/turntable_gate.py --capture 0=front.png --capture 90=right.png --capture 180=rear.png --capture 270=left.png --json`
-   `node runtime/scripts/export_mesh_geometry.mjs --url <preview> --out meshes.json` then
-   `forge/stage4_review/self_intersection.py meshes.json --json`
+   Run `node runtime/scripts/export_mesh_geometry.mjs --url <preview> --out meshes.json` then
+   `forge/stage4_review/self_intersection.py meshes.json --json`. For frozen-buffer rig review,
+   use `node runtime/scripts/export_mesh_buffers.mjs --url <preview> --out mesh.json`.
+   If the installed checkout lacks the required exporter, the gate is unmeasured; do not pass it.
    `forge/stage4_review/attachment_anchor.py object-sculpt-spec.json --measured measured.json --json`
    All three exit `0` clean / `1` gate failure / `2` error. A failure blocks `continue` even when
    the global fidelity score passes. Read `sampledVertexCount` / `unmeasuredAttachments` /
@@ -342,29 +392,23 @@ Full rule + examples: `grimoire/review/self_correction.md`.
 
 ## Left and right
 
-A left/right pair is a **reflection**, never a rotation: negate the lateral axis and nothing else,
-`(x, y, z) → (-x, y, z)`. With `forward: +Z`, Y up and a right-handed frame, the character's own
-left is **+X**. The convention lives as code in `forge/_shared/chirality.py`
-(`CHARACTER_LEFT_SIGN`), with two different gates for the two defects that shipped from getting it
-wrong: `validate_chirality` catches a rotation-mistaken-for-reflection at spec time, and
-`medial_lateral_bias` vs a reference catches a pair that is wrong the same way on both sides.
-Reflecting also inverts triangle winding — flip it back on the mirrored side or `flatShading`
-lights the limb as though lit from behind. Full write-up with the measured defects:
-`grimoire/scripts.md` ("Left and right").
+A left/right pair is a **reflection**, never a rotation: `(x, y, z) → (-x, y, z)`. With `forward: +Z`,
+Y up and a right-handed frame, the character's own left is **+X** (`CHARACTER_LEFT_SIGN` in
+`forge/_shared/chirality.py`). Reflecting inverts triangle winding: flip it back on the mirrored
+side. Gates and measured defects: `grimoire/scripts.md` ("Left and right").
 
 ## Hair
 
-Hair has its own subsystem because it has failure modes no other gate can see. Full contract,
-measurements and non-goals: `docs/HAIR_PIPELINE.md`. The hard rules:
+Hair has failure modes no other gate can see. Full contract, measurements and non-goals:
+`docs/HAIR_PIPELINE.md`. The hard rules:
 
 - Roots bind to the scalp as `(u, v)`, never absolute positions (hard validation error).
-- `standProud` is enforced by the generator, not advisory.
-- `scalp_exposure.py` is a HARD gate on geometry before any render; a coverage shortfall never on
-  its own authorises widening the masses.
-- Default representation tier is `shell`, not locks; strand impression comes from faceting and
-  material (`hair.human.code-only`), since this skill emits no textures.
-- `plane-card` is rejected for hair (needs an alpha texture this skill cannot emit).
-- Hair is rigidly parented, never smooth-skinned (the geodesic field runs through the skull).
+- `standProud` is generator-enforced, not advisory.
+- `scalp_exposure.py` is a HARD pre-render geometry gate; a coverage shortfall never authorises
+  widening the masses.
+- Default tier is `shell`, not locks; strand impression comes from faceting and material
+  (`hair.human.code-only`). No textures are emitted, so `plane-card` is rejected.
+- Hair is rigidly parented, never smooth-skinned.
 
 ## Domain plugins
 
@@ -384,11 +428,12 @@ infer the shape from the reference, as for any other object.
 
 Plugins are installed and managed by the `img2` harness
 ([img2threejs/img2](https://github.com/img2threejs/img2)), a separate dependency-free CLI (Node
-launcher, Python core). This skill
-never installs anything itself: when `state.py init` names a profile as unavailable, name the
-`img2 add` command that installs it and stop — never vendor domain logic instead.
+launcher, Python core). This skill vendors no domain logic and never writes a substitute for it;
+a missing profile is handled by the preflight above, and only a plugin that does not exist
+upstream is a blocker to report.
 
 ```bash
+img2 plugins                                      # list plugins
 img2 add img2threejs/plugin-<id> --ref <tag>      # install a plugin at a tag (e.g. plugin-cs2)
 img2 doctor                                       # what each host resolves: base-skill path + version, plugin gates
 img2 capabilities --from-kind image --to-kind glb # which installed plugin serves an edge
